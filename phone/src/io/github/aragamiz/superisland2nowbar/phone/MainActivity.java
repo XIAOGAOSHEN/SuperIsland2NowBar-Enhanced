@@ -67,7 +67,7 @@ public class MainActivity extends Activity {
 
     // Tonal surface roles for a Material 3-inspired, borderless interface.
     private int C_BG, C_CARD, C_CARD_BORDER, C_SUB, C_ACCENT, C_GREEN, C_AMBER;
-    private int C_SURFACE_ALT, C_CARD_HIGH, C_ON_SURFACE, C_ON_PRIMARY, C_TONAL;
+    private int C_SURFACE_ALT, C_CARD_HIGH, C_ON_SURFACE, C_ON_PRIMARY, C_TONAL, C_ERROR;
     private boolean darkTheme = true;
     private String currentPage = PAGE_HOME;
 
@@ -164,12 +164,12 @@ public class MainActivity extends Activity {
             C_BG = 0xFF141218; C_CARD = 0xFF1D1B20; C_SURFACE_ALT = 0xFF211F26;
             C_CARD_HIGH = 0xFF2B2930; C_SUB = 0xFFCAC4D0; C_ACCENT = 0xFFD0BCFF;
             C_ON_SURFACE = 0xFFE6E1E9; C_ON_PRIMARY = 0xFF381E72; C_TONAL = 0xFF4A4458;
-            C_GREEN = 0xFF81C995; C_AMBER = 0xFFFFD18A;
+            C_GREEN = 0xFF81C995; C_AMBER = 0xFFFFD18A; C_ERROR = 0xFFF2B8B5;
         } else {
             C_BG = 0xFFF7F2FA; C_CARD = 0xFFF2ECF4; C_SURFACE_ALT = 0xFFEEE8F0;
             C_CARD_HIGH = 0xFFE8E1EA; C_SUB = 0xFF49454F; C_ACCENT = 0xFF6750A4;
             C_ON_SURFACE = 0xFF211F26; C_ON_PRIMARY = 0xFFFFFFFF; C_TONAL = 0xFFEADDFF;
-            C_GREEN = 0xFF267548; C_AMBER = 0xFF8B5000;
+            C_GREEN = 0xFF267548; C_AMBER = 0xFF8B5000; C_ERROR = 0xFFB3261E;
         }
         C_CARD_BORDER = 0;
 
@@ -330,7 +330,7 @@ public class MainActivity extends Activity {
         });
         themeCard.addView(themeGroup); root.addView(themeCard);
 
-        LinearLayout colorCard=makeCard(); colorCard.addView(sectionHeader(getString(R.string.dynamic_color_title)));
+        LinearLayout colorCard=makeCard();
         TextView colorDesc=new TextView(this); colorDesc.setText(R.string.dynamic_color_desc);
         colorDesc.setTextSize(TypedValue.COMPLEX_UNIT_SP,12); colorDesc.setTextColor(C_SUB);
         colorDesc.setPadding(0,0,0,dp(8)); colorCard.addView(colorDesc);
@@ -441,7 +441,7 @@ public class MainActivity extends Activity {
         statusTitleView = new TextView(this);
         statusTitleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         statusTitleView.setTypeface(Typeface.DEFAULT_BOLD);
-        statusTitleView.setTextColor(Color.WHITE);
+        statusTitleView.setTextColor(C_ON_SURFACE);
         row.addView(statusTitleView);
         card.addView(row);
 
@@ -471,8 +471,8 @@ public class MainActivity extends Activity {
         card.addView(btns);
 
         permReqBtn = makeActionBtn(getString(R.string.btn_grant_permissions), true, this::requestAppPermissions);
-        permReqBtn.setBackground(roundBg(0xFF92400E, 0xFFF59E0B, dp(12)));
-        permReqBtn.setTextColor(0xFFFEF3C7);
+        permReqBtn.setBackground(roundBg(C_TONAL, 0, dp(12)));
+        permReqBtn.setTextColor(C_AMBER);
         LinearLayout.LayoutParams prlp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         prlp.topMargin = dp(8);
@@ -483,7 +483,7 @@ public class MainActivity extends Activity {
         row2.setPadding(0, dp(8), 0, 0);
 
         Button clearWatchBtn = makeActionBtn(getString(R.string.btn_clear_watch), false, this::clearAllWithFeedback);
-        clearWatchBtn.setTextColor(0xFFFCA5A5);
+        clearWatchBtn.setTextColor(C_ERROR);
         row2.addView(clearWatchBtn, rowWeightLp(0, dp(6)));
 
         Button guideBtn = makeActionBtn(getString(R.string.btn_watch_setup_guide), false, () -> showOnboardingDialog(true));
@@ -566,7 +566,7 @@ public class MainActivity extends Activity {
 
         chatSummaryView = new TextView(this);
         chatSummaryView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-        chatSummaryView.setTextColor(0xFF7DD3FC);
+        chatSummaryView.setTextColor(C_ACCENT);
         chatSummaryView.setPadding(0, 0, 0, dp(6));
         card.addView(chatSummaryView);
 
@@ -580,14 +580,14 @@ public class MainActivity extends Activity {
         TextView modeLbl = new TextView(this);
         modeLbl.setText(R.string.lbl_chat_mode);
         modeLbl.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
-        modeLbl.setTextColor(0xFFE2E8F0);
+        modeLbl.setTextColor(C_ON_SURFACE);
         modeLbl.setPadding(0, dp(10), 0, dp(6));
         card.addView(modeLbl);
 
         LinearLayout seg = new LinearLayout(this);
         seg.setOrientation(LinearLayout.HORIZONTAL);
         seg.setPadding(dp(3), dp(3), dp(3), dp(3));
-        seg.setBackground(roundBg(0xFF0B101B, C_CARD_BORDER, dp(99)));
+        seg.setBackground(roundBg(C_SURFACE_ALT, C_CARD_BORDER, dp(99)));
         chatModeKeywordBtn = makeSegBtn(getString(R.string.btn_chat_kw), () -> {
             ChatIslandRuleEngine.setChatMode(this, ChatIslandRuleEngine.MODE_KEYWORD);
             refresh();
@@ -658,7 +658,7 @@ public class MainActivity extends Activity {
         webHdr.setText(R.string.dbg_web_demo_title);
         webHdr.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
         webHdr.setTypeface(Typeface.DEFAULT_BOLD);
-        webHdr.setTextColor(0xFF93C5FD);
+        webHdr.setTextColor(C_ACCENT);
         webHdr.setPadding(0, 0, 0, dp(6));
         webBox.addView(webHdr);
 
@@ -983,7 +983,7 @@ public class MainActivity extends Activity {
         ttl.setText(R.string.dlg_about_title);
         ttl.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
         ttl.setTypeface(Typeface.DEFAULT_BOLD);
-        ttl.setTextColor(Color.WHITE);
+        ttl.setTextColor(C_ON_SURFACE);
         ttl.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         head.addView(ttl);
 
@@ -991,9 +991,9 @@ public class MainActivity extends Activity {
         vChip.setText("v" + GitHubUpdater.getDisplayVersion(this));
         vChip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
         vChip.setTypeface(Typeface.DEFAULT_BOLD);
-        vChip.setTextColor(0xFF93C5FD);
+        vChip.setTextColor(C_ACCENT);
         vChip.setPadding(dp(8), dp(2), dp(8), dp(2));
-        vChip.setBackground(roundBg(0x283B82F6, 0x553B82F6, dp(99)));
+        vChip.setBackground(roundBg(C_TONAL, 0, dp(99)));
         head.addView(vChip);
         box.addView(head);
 
@@ -1002,7 +1002,7 @@ public class MainActivity extends Activity {
                 GitHubUpdater.getDisplayVersion(this), GitHubUpdater.REPO_URL));
         msg.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         msg.setLineSpacing(dp(2), 1.15f);
-        msg.setTextColor(0xFFCBD5E1);
+        msg.setTextColor(C_SUB);
         msg.setPadding(0, dp(14), 0, dp(16));
         box.addView(msg);
 
@@ -1140,14 +1140,14 @@ public class MainActivity extends Activity {
         ttl.setText(R.string.dlg_onboard_title);
         ttl.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
         ttl.setTypeface(Typeface.DEFAULT_BOLD);
-        ttl.setTextColor(Color.WHITE);
+        ttl.setTextColor(C_ON_SURFACE);
         box.addView(ttl);
 
         TextView body = new TextView(this);
         body.setText(getString(R.string.dlg_onboard_body_fmt, GitHubUpdater.REPO_URL + "/releases"));
         body.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         body.setLineSpacing(dp(3), 1.16f);
-        body.setTextColor(0xFFCBD5E1);
+        body.setTextColor(C_SUB);
         body.setPadding(0, dp(10), 0, dp(14));
         box.addView(body);
 
@@ -1199,7 +1199,7 @@ public class MainActivity extends Activity {
         boolean nlsGranted=isNlsSystemGranted();
         boolean nlsConnected=SuperIslandListenerService.nlsConnected;
         if(permReqBtn!=null)permReqBtn.setVisibility(missingRuntimePermissions().isEmpty()?View.GONE:View.VISIBLE);
-        if(statusDot!=null)statusDot.setBackground(roundBg(connected?C_GREEN:(btOk&&nlsGranted?C_AMBER:0xFFEF4444),0,dp(99)));
+        if(statusDot!=null)statusDot.setBackground(roundBg(connected?C_GREEN:(btOk&&nlsGranted?C_AMBER:C_ERROR),0,dp(99)));
         String btTitle=!btOk?getString(R.string.state_bt_ungranted)
                 :(connected?getString(R.string.status_connected_fmt,RfcommServerService.statusText):RfcommServerService.statusText);
         if(connected&&RfcommServerService.isWatchSleeping())btTitle+=getString(R.string.status_sleep_paused);
@@ -1241,7 +1241,7 @@ public class MainActivity extends Activity {
         tv.setText(text);
         tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f);
         tv.setTypeface(Typeface.DEFAULT_BOLD);
-        tv.setTextColor(0xFFF8FAFC);
+        tv.setTextColor(C_ON_SURFACE);
         tv.setPadding(0, 0, 0, dp(8));
         return tv;
     }
@@ -1303,7 +1303,7 @@ public class MainActivity extends Activity {
                 this, dialogTheme());
         EditText et = new EditText(darkCtx);
         et.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
-        et.setTextColor(Color.WHITE);
+        et.setTextColor(C_ON_SURFACE);
         et.setHintTextColor(C_SUB);
         et.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         et.setPadding(dp(12), dp(10), dp(12), dp(10));
