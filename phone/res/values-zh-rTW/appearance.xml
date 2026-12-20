@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?><resources>
+<string name="home_title">控制中心</string><string name="home_subtitle">管理手機與手錶之間的連線。</string>
+<string name="nav_general_title">一般設定</string><string name="nav_general_desc">通知轉發、媒體超級島與圖示樣式</string>
+<string name="nav_chat_title">聊天規則</string><string name="nav_chat_desc">關鍵字過濾、目標應用程式與訊息比對</string>
+<string name="nav_appearance_title">外觀與語言</string><string name="nav_appearance_desc">主題模式、動態取色與應用程式語言</string>
+<string name="nav_debug_title">開發者選項</string><string name="nav_debug_desc">情境展示、診斷與記錄匯出</string>
+<string name="nav_about_title">關於</string><string name="nav_about_desc">版本資訊、更新與專案資訊</string>
+<string name="appearance_title">外觀與語言</string><string name="appearance_subtitle">自訂應用程式的視覺與語言體驗。</string>
+<string name="theme_section">主題模式</string><string name="theme_system">跟隨系統</string><string name="theme_light">淺色模式</string><string name="theme_dark">深色模式</string>
+<string name="dynamic_color_title">動態取色（實驗性）</string><string name="dynamic_color_desc">使用 Android 桌布產生的色彩方案，套用至 Material 3 色彩系統。需要 Android 12 或更新版本。</string>
+<string name="language_section">應用程式語言</string><string name="language_desc">只會變更本應用程式的介面語言，不影響手機系統語言。</string>
+<string name="language_system">跟隨系統</string><string name="language_english">English</string><string name="language_zh_cn">简体中文</string><string name="language_zh_tw">繁體中文</string><string name="language_japanese">日本語</string></resources>
