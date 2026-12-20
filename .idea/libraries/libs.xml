@@ -1,0 +1,11 @@
+<component name="libraryTable">
+  <library name="libs">
+    <CLASSES>
+      <root url="jar://$PROJECT_DIR$/libs/versionedparcelable-1.1.1.jar!/" />
+      <root url="jar://$PROJECT_DIR$/libs/wear-ongoing-1.0.0.jar!/" />
+      <root url="jar://$PROJECT_DIR$/libs/collection-1.1.0.jar!/" />
+    </CLASSES>
+    <JAVADOC />
+    <SOURCES />
+  </library>
+</component>
