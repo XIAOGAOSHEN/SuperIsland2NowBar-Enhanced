@@ -153,6 +153,20 @@ public class MainActivity extends Activity {
         }
     }
 
+    private int resolveSystemAccent(int fallback) {
+        if (Build.VERSION.SDK_INT < 31) return fallback;
+        try {
+            android.util.TypedValue value = new android.util.TypedValue();
+            if (getTheme().resolveAttribute(android.R.attr.colorAccent, value, true)) {
+                if (value.resourceId != 0) return getResources().getColor(value.resourceId);
+                return value.data;
+            }
+        } catch (RuntimeException ignored) {
+            // Some vendor builds do not expose a usable dynamic accent.
+        }
+        return fallback;
+    }
+
     private void applyAppearance() {
         SharedPreferences prefs = uiPrefs();
         String mode = prefs.getString(KEY_THEME_MODE, "system");
@@ -179,9 +193,9 @@ public class MainActivity extends Activity {
             C_SURFACE_ALT = systemColor(darkTheme ? "system_neutral1_700" : "system_neutral1_100", C_SURFACE_ALT);
             C_CARD_HIGH = systemColor(darkTheme ? "system_neutral1_600" : "system_neutral1_200", C_CARD_HIGH);
             C_SUB = systemColor(darkTheme ? "system_neutral2_200" : "system_neutral2_700", C_SUB);
-            C_ACCENT = systemColor(darkTheme ? "system_accent1_200" : "system_accent1_600", C_ACCENT);
-            C_ON_PRIMARY = systemColor(darkTheme ? "system_accent1_800" : "system_accent1_0", C_ON_PRIMARY);
-            C_TONAL = systemColor(darkTheme ? "system_accent1_700" : "system_accent1_100", C_TONAL);
+            C_ACCENT = resolveSystemAccent(C_ACCENT);
+            C_ON_PRIMARY = darkTheme ? 0xFF24143F : 0xFFFFFFFF;
+            C_TONAL = systemColor(darkTheme ? "system_neutral2_700" : "system_neutral2_100", C_TONAL);
         }
 
         if (getWindow() != null) {
