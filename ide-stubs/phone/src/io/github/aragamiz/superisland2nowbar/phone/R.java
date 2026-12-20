@@ -155,5 +155,32 @@ public final class R {
         public static final int toast_stopped_clear = 0x0000008C;
         public static final int toast_stopped_queued = 0x0000008D;
         public static final int toast_sync_triggered = 0x0000008E;
+        public static final int appearance_title = 0x0000008F;
+        public static final int appearance_subtitle = 0x00000090;
+        public static final int dynamic_color_desc = 0x00000091;
+        public static final int dynamic_color_title = 0x00000092;
+        public static final int home_subtitle = 0x00000093;
+        public static final int home_title = 0x00000094;
+        public static final int language_desc = 0x00000095;
+        public static final int language_english = 0x00000096;
+        public static final int language_japanese = 0x00000097;
+        public static final int language_section = 0x00000098;
+        public static final int language_system = 0x00000099;
+        public static final int language_zh_cn = 0x0000009A;
+        public static final int language_zh_tw = 0x0000009B;
+        public static final int nav_about_desc = 0x0000009C;
+        public static final int nav_about_title = 0x0000009D;
+        public static final int nav_appearance_desc = 0x0000009E;
+        public static final int nav_appearance_title = 0x0000009F;
+        public static final int nav_chat_desc = 0x000000A0;
+        public static final int nav_chat_title = 0x000000A1;
+        public static final int nav_debug_desc = 0x000000A2;
+        public static final int nav_debug_title = 0x000000A3;
+        public static final int nav_general_desc = 0x000000A4;
+        public static final int nav_general_title = 0x000000A5;
+        public static final int theme_dark = 0x000000A6;
+        public static final int theme_light = 0x000000A7;
+        public static final int theme_section = 0x000000A8;
+        public static final int theme_system = 0x000000A9;
     }
 }

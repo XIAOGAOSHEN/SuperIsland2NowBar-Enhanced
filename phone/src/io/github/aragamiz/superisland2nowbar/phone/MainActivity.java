@@ -5,7 +5,12 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.Dialog;
 import android.app.NotificationManager;
+import android.app.LocaleManager;
 import android.content.ActivityNotFoundException;
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.content.res.ColorStateList;
+import android.content.res.Configuration;
 import android.content.ComponentName;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
@@ -16,6 +21,7 @@ import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Build;
+import android.os.LocaleList;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.text.InputType;
@@ -27,6 +33,8 @@ import android.view.Window;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.RadioButton;
+import android.widget.RadioGroup;
 import android.widget.ScrollView;
 import android.widget.SeekBar;
 import android.widget.Switch;
@@ -39,19 +47,29 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 public class MainActivity extends Activity {
     private static final int REQUEST_APP_PERMISSIONS = 0x5349;
     private static final String KEY_ONBOARDING_SHOWN = "onboarding_shown";
-    private static final int C_BG = 0xFF0A0E17;
-    private static final int C_CARD = 0xFF131B29;
-    private static final int C_CARD_BORDER = 0xFF223047;
-    private static final int C_SUB = 0xFF94A3B8;
-    private static final int C_ACCENT = 0xFF3B82F6;
-    private static final int C_GREEN = 0xFF22C55E;
-    private static final int C_AMBER = 0xFFF59E0B;
-    private static final int C_SURFACE_ALT = 0xFF1B2537;
+    private static final String UI_PREFS = "si2nb_ui_preferences";
+    private static final String KEY_THEME_MODE = "theme_mode";
+    private static final String KEY_DYNAMIC_COLOR = "dynamic_color";
+    private static final String KEY_APP_LANGUAGE = "app_language";
+    private static final String STATE_CURRENT_PAGE = "ui_current_page";
+    private static final String PAGE_HOME = "home";
+    private static final String PAGE_GENERAL = "general";
+    private static final String PAGE_CHAT = "chat";
+    private static final String PAGE_APPEARANCE = "appearance";
+    private static final String PAGE_DEBUG = "debug";
+    private static final String PAGE_ABOUT = "about";
+
+    // Tonal surface roles for a Material 3-inspired, borderless interface.
+    private int C_BG, C_CARD, C_CARD_BORDER, C_SUB, C_ACCENT, C_GREEN, C_AMBER;
+    private int C_SURFACE_ALT, C_CARD_HIGH, C_ON_SURFACE, C_ON_PRIMARY, C_TONAL;
+    private boolean darkTheme = true;
+    private String currentPage = PAGE_HOME;
 
     private TextView statusTitleView;
     private TextView statusSubView;
@@ -77,32 +95,285 @@ public class MainActivity extends Activity {
     private long lastSeekPushMs = 0L;
 
     @Override
+    protected void attachBaseContext(Context newBase) {
+        super.attachBaseContext(wrapLegacyLocale(newBase));
+    }
+
+    private static Context wrapLegacyLocale(Context base) {
+        if (Build.VERSION.SDK_INT >= 33) return base;
+        SharedPreferences prefs = base.getSharedPreferences(UI_PREFS, MODE_PRIVATE);
+        String tag = prefs.getString(KEY_APP_LANGUAGE, "system");
+        if (tag == null || "system".equals(tag)) return base;
+        Locale locale = Locale.forLanguageTag(tag);
+        Configuration config = new Configuration(base.getResources().getConfiguration());
+        config.setLocale(locale);
+        config.setLayoutDirection(locale);
+        return base.createConfigurationContext(config);
+    }
+
+    @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         requestWindowFeature(Window.FEATURE_NO_TITLE);
-        getWindow().setStatusBarColor(C_BG);
-        getWindow().setNavigationBarColor(C_BG);
+        applyAppearance();
         startBluetoothServiceIfPermitted();
+        currentPage = savedInstanceState == null ? PAGE_HOME
+                : savedInstanceState.getString(STATE_CURRENT_PAGE, PAGE_HOME);
+        showPage(currentPage);
+        maybeShowOnboarding();
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        outState.putString(STATE_CURRENT_PAGE, currentPage);
+        super.onSaveInstanceState(outState);
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (!PAGE_HOME.equals(currentPage)) {
+            showPage(PAGE_HOME);
+            return;
+        }
+        super.onBackPressed();
+    }
+
+    private SharedPreferences uiPrefs() {
+        return getSharedPreferences(UI_PREFS, MODE_PRIVATE);
+    }
+
+    private int systemColor(String name, int fallback) {
+        if (Build.VERSION.SDK_INT < 31) return fallback;
+        int id = getResources().getIdentifier(name, "color", "android");
+        if (id == 0) return fallback;
+        try {
+            return getResources().getColor(id);
+        } catch (RuntimeException ignored) {
+            return fallback;
+        }
+    }
+
+    private void applyAppearance() {
+        SharedPreferences prefs = uiPrefs();
+        String mode = prefs.getString(KEY_THEME_MODE, "system");
+        boolean systemDark = (getResources().getConfiguration().uiMode
+                & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+        darkTheme = "dark".equals(mode) || (!"light".equals(mode) && systemDark);
+
+        if (darkTheme) {
+            C_BG = 0xFF141218; C_CARD = 0xFF1D1B20; C_SURFACE_ALT = 0xFF211F26;
+            C_CARD_HIGH = 0xFF2B2930; C_SUB = 0xFFCAC4D0; C_ACCENT = 0xFFD0BCFF;
+            C_ON_SURFACE = 0xFFE6E1E9; C_ON_PRIMARY = 0xFF381E72; C_TONAL = 0xFF4A4458;
+            C_GREEN = 0xFF81C995; C_AMBER = 0xFFFFD18A;
+        } else {
+            C_BG = 0xFFF7F2FA; C_CARD = 0xFFF2ECF4; C_SURFACE_ALT = 0xFFEEE8F0;
+            C_CARD_HIGH = 0xFFE8E1EA; C_SUB = 0xFF49454F; C_ACCENT = 0xFF6750A4;
+            C_ON_SURFACE = 0xFF211F26; C_ON_PRIMARY = 0xFFFFFFFF; C_TONAL = 0xFFEADDFF;
+            C_GREEN = 0xFF267548; C_AMBER = 0xFF8B5000;
+        }
+        C_CARD_BORDER = 0;
+
+        if (Build.VERSION.SDK_INT >= 31 && prefs.getBoolean(KEY_DYNAMIC_COLOR, false)) {
+            C_BG = systemColor(darkTheme ? "system_neutral1_900" : "system_neutral1_10", C_BG);
+            C_CARD = systemColor(darkTheme ? "system_neutral1_800" : "system_neutral1_50", C_CARD);
+            C_SURFACE_ALT = systemColor(darkTheme ? "system_neutral1_700" : "system_neutral1_100", C_SURFACE_ALT);
+            C_CARD_HIGH = systemColor(darkTheme ? "system_neutral1_600" : "system_neutral1_200", C_CARD_HIGH);
+            C_SUB = systemColor(darkTheme ? "system_neutral2_200" : "system_neutral2_700", C_SUB);
+            C_ACCENT = systemColor(darkTheme ? "system_accent1_200" : "system_accent1_600", C_ACCENT);
+            C_ON_PRIMARY = systemColor(darkTheme ? "system_accent1_800" : "system_accent1_0", C_ON_PRIMARY);
+            C_TONAL = systemColor(darkTheme ? "system_accent1_700" : "system_accent1_100", C_TONAL);
+        }
+
+        if (getWindow() != null) {
+            getWindow().setStatusBarColor(C_BG);
+            getWindow().setNavigationBarColor(C_BG);
+            View decor = getWindow().getDecorView();
+            int flags = decor.getSystemUiVisibility();
+            int lightFlags = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+            decor.setSystemUiVisibility(darkTheme ? (flags & ~lightFlags) : (flags | lightFlags));
+        }
+    }
+
+    private int dialogTheme() {
+        return darkTheme ? android.R.style.Theme_DeviceDefault_Dialog_Alert
+                : android.R.style.Theme_DeviceDefault_Light_Dialog_Alert;
+    }
+
+    private void showPage(String page) {
+        currentPage = page == null ? PAGE_HOME : page;
+        statusTitleView = null; statusSubView = null; statusDot = null; nlsPermBtn = null; permReqBtn = null;
+        logoExtBtn = null; logoMonoBtn = null; chatSummaryView = null; chatModeKeywordBtn = null;
+        chatModeAllBtn = null; chatTimeSwitch = null; debugHeaderToggle = null; debugBody = null;
+        pushWatchSwitch = null; webPickBtn = null; webProgLabel = null; webProgSeek = null;
 
         ScrollView scroll = new ScrollView(this);
         scroll.setBackgroundColor(C_BG);
-
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(16), dp(22), dp(16), dp(36));
+        root.setPadding(dp(20), dp(18), dp(20), dp(36));
 
-        buildHeader(root);
-        buildConnectionCard(root);
-        buildGeneralAndLogoCard(root);
-        buildChatRuleCard(root);
-        buildDebugCard(root);
-        buildUpdateAndAboutCard(root);
-
+        if (PAGE_HOME.equals(currentPage)) {
+            buildHeader(root);
+            TextView title = new TextView(this);
+            title.setText(R.string.home_title);
+            title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 28);
+            title.setTypeface(Typeface.DEFAULT_BOLD);
+            title.setTextColor(C_ON_SURFACE);
+            title.setPadding(dp(2), dp(8), dp(2), dp(2));
+            root.addView(title);
+            TextView subtitle = new TextView(this);
+            subtitle.setText(R.string.home_subtitle);
+            subtitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+            subtitle.setTextColor(C_SUB);
+            subtitle.setPadding(dp(2), 0, dp(2), dp(14));
+            root.addView(subtitle);
+            buildConnectionCard(root);
+            buildHomeNavigationCard(root);
+        } else {
+            int titleRes = R.string.nav_general_title, subtitleRes = R.string.nav_general_desc;
+            if (PAGE_CHAT.equals(currentPage)) {
+                titleRes = R.string.nav_chat_title; subtitleRes = R.string.nav_chat_desc;
+            } else if (PAGE_APPEARANCE.equals(currentPage)) {
+                titleRes = R.string.appearance_title; subtitleRes = R.string.appearance_subtitle;
+            } else if (PAGE_DEBUG.equals(currentPage)) {
+                titleRes = R.string.nav_debug_title; subtitleRes = R.string.nav_debug_desc;
+            } else if (PAGE_ABOUT.equals(currentPage)) {
+                titleRes = R.string.nav_about_title; subtitleRes = R.string.nav_about_desc;
+            }
+            addPageHeader(root, titleRes, subtitleRes);
+            if (PAGE_GENERAL.equals(currentPage)) buildGeneralAndLogoCard(root);
+            else if (PAGE_CHAT.equals(currentPage)) buildChatRuleCard(root);
+            else if (PAGE_APPEARANCE.equals(currentPage)) buildAppearancePage(root);
+            else if (PAGE_DEBUG.equals(currentPage)) buildDebugCard(root);
+            else if (PAGE_ABOUT.equals(currentPage)) buildUpdateAndAboutCard(root);
+            else {
+                currentPage = PAGE_HOME;
+                buildHeader(root);
+                buildConnectionCard(root);
+                buildHomeNavigationCard(root);
+            }
+        }
         scroll.addView(root);
         setContentView(scroll);
         refresh();
-        maybeShowOnboarding();
     }
+
+    private void addPageHeader(LinearLayout root, int titleRes, int subtitleRes) {
+        LinearLayout header = new LinearLayout(this);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setPadding(0, dp(2), 0, dp(20));
+        TextView back = new TextView(this);
+        back.setText("‹"); back.setTextSize(TypedValue.COMPLEX_UNIT_SP, 34);
+        back.setGravity(Gravity.CENTER); back.setTextColor(C_ON_SURFACE);
+        back.setBackground(roundBg(C_SURFACE_ALT, 0, dp(99)));
+        LinearLayout.LayoutParams backLp = new LinearLayout.LayoutParams(dp(46), dp(46));
+        backLp.rightMargin = dp(14); back.setLayoutParams(backLp);
+        back.setOnClickListener(v -> showPage(PAGE_HOME));
+        header.addView(back);
+
+        LinearLayout labels = new LinearLayout(this);
+        labels.setOrientation(LinearLayout.VERTICAL);
+        labels.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        TextView title = new TextView(this);
+        title.setText(titleRes); title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 23);
+        title.setTypeface(Typeface.DEFAULT_BOLD); title.setTextColor(C_ON_SURFACE);
+        labels.addView(title);
+        TextView subtitle = new TextView(this);
+        subtitle.setText(subtitleRes); subtitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        subtitle.setTextColor(C_SUB); subtitle.setPadding(0, dp(3), 0, 0);
+        labels.addView(subtitle);
+        header.addView(labels); root.addView(header);
+    }
+
+    private void buildHomeNavigationCard(LinearLayout root) {
+        LinearLayout card = makeCard();
+        addNavigationRow(card,R.string.nav_general_title,R.string.nav_general_desc,()->showPage(PAGE_GENERAL),true);
+        addNavigationRow(card,R.string.nav_chat_title,R.string.nav_chat_desc,()->showPage(PAGE_CHAT),true);
+        addNavigationRow(card,R.string.nav_appearance_title,R.string.nav_appearance_desc,()->showPage(PAGE_APPEARANCE),true);
+        addNavigationRow(card,R.string.nav_debug_title,R.string.nav_debug_desc,()->showPage(PAGE_DEBUG),true);
+        addNavigationRow(card,R.string.nav_about_title,R.string.nav_about_desc,()->showPage(PAGE_ABOUT),false);
+        root.addView(card);
+    }
+
+    private void addNavigationRow(LinearLayout parent,int titleRes,int subtitleRes,Runnable action,boolean dividerAfter) {
+        LinearLayout row=new LinearLayout(this); row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL); row.setPadding(dp(4),dp(12),dp(2),dp(12));
+        row.setMinimumHeight(dp(68)); row.setOnClickListener(v->action.run());
+        LinearLayout labels=new LinearLayout(this); labels.setOrientation(LinearLayout.VERTICAL);
+        labels.setLayoutParams(new LinearLayout.LayoutParams(0,LinearLayout.LayoutParams.WRAP_CONTENT,1f));
+        TextView title=new TextView(this); title.setText(titleRes); title.setTextSize(TypedValue.COMPLEX_UNIT_SP,15);
+        title.setTypeface(Typeface.DEFAULT_BOLD); title.setTextColor(C_ON_SURFACE); labels.addView(title);
+        TextView subtitle=new TextView(this); subtitle.setText(subtitleRes); subtitle.setTextSize(TypedValue.COMPLEX_UNIT_SP,12);
+        subtitle.setTextColor(C_SUB); subtitle.setPadding(0,dp(3),0,0); labels.addView(subtitle);
+        row.addView(labels);
+        TextView arrow=new TextView(this); arrow.setText("›"); arrow.setTextSize(TypedValue.COMPLEX_UNIT_SP,27);
+        arrow.setTextColor(C_SUB); row.addView(arrow); parent.addView(row);
+        if(dividerAfter){ View line=new View(this); line.setBackgroundColor(C_CARD_HIGH);
+            parent.addView(line,new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,dp(1))); }
+    }
+
+    private void buildAppearancePage(LinearLayout root) {
+        SharedPreferences prefs=uiPrefs();
+        LinearLayout themeCard=makeCard(); themeCard.addView(sectionHeader(getString(R.string.theme_section)));
+        RadioGroup themeGroup=new RadioGroup(this); themeGroup.setOrientation(RadioGroup.VERTICAL);
+        String selectedTheme=prefs.getString(KEY_THEME_MODE,"system");
+        addRadioOption(themeGroup,R.string.theme_system,"system",selectedTheme);
+        addRadioOption(themeGroup,R.string.theme_light,"light",selectedTheme);
+        addRadioOption(themeGroup,R.string.theme_dark,"dark",selectedTheme);
+        themeGroup.setOnCheckedChangeListener((group,id)->{
+            View chosen=group.findViewById(id); if(chosen==null)return;
+            String value=String.valueOf(chosen.getTag());
+            if(value.equals(uiPrefs().getString(KEY_THEME_MODE,"system")))return;
+            uiPrefs().edit().putString(KEY_THEME_MODE,value).apply();
+            applyAppearance(); showPage(PAGE_APPEARANCE);
+        });
+        themeCard.addView(themeGroup); root.addView(themeCard);
+
+        LinearLayout colorCard=makeCard(); colorCard.addView(sectionHeader(getString(R.string.dynamic_color_title)));
+        TextView colorDesc=new TextView(this); colorDesc.setText(R.string.dynamic_color_desc);
+        colorDesc.setTextSize(TypedValue.COMPLEX_UNIT_SP,12); colorDesc.setTextColor(C_SUB);
+        colorDesc.setPadding(0,0,0,dp(8)); colorCard.addView(colorDesc);
+        makeSwitchRow(colorCard,getString(R.string.dynamic_color_title),null,prefs.getBoolean(KEY_DYNAMIC_COLOR,false),
+                (button,checked)->{uiPrefs().edit().putBoolean(KEY_DYNAMIC_COLOR,checked).apply();
+                    applyAppearance(); showPage(PAGE_APPEARANCE);});
+        root.addView(colorCard);
+
+        LinearLayout languageCard=makeCard(); languageCard.addView(sectionHeader(getString(R.string.language_section)));
+        TextView languageDesc=new TextView(this); languageDesc.setText(R.string.language_desc);
+        languageDesc.setTextSize(TypedValue.COMPLEX_UNIT_SP,12); languageDesc.setTextColor(C_SUB);
+        languageDesc.setPadding(0,0,0,dp(8)); languageCard.addView(languageDesc);
+        RadioGroup languageGroup=new RadioGroup(this); languageGroup.setOrientation(RadioGroup.VERTICAL);
+        String language=prefs.getString(KEY_APP_LANGUAGE,"system");
+        addRadioOption(languageGroup,R.string.language_system,"system",language);
+        addRadioOption(languageGroup,R.string.language_english,"en",language);
+        addRadioOption(languageGroup,R.string.language_zh_cn,"zh-CN",language);
+        addRadioOption(languageGroup,R.string.language_zh_tw,"zh-TW",language);
+        addRadioOption(languageGroup,R.string.language_japanese,"ja",language);
+        languageGroup.setOnCheckedChangeListener((group,id)->{
+            View chosen=group.findViewById(id); if(chosen==null)return;
+            String value=String.valueOf(chosen.getTag());
+            if(value.equals(uiPrefs().getString(KEY_APP_LANGUAGE,"system")))return;
+            uiPrefs().edit().putString(KEY_APP_LANGUAGE,value).apply();
+            if(Build.VERSION.SDK_INT>=33){
+                LocaleManager manager=getSystemService(LocaleManager.class);
+                if(manager!=null)manager.setApplicationLocales("system".equals(value)
+                        ?LocaleList.getEmptyLocaleList():LocaleList.forLanguageTags(value));
+            } else recreate();
+        });
+        languageCard.addView(languageGroup); root.addView(languageCard);
+    }
+
+    private void addRadioOption(RadioGroup group,int labelRes,String value,String selected){
+        RadioButton option=new RadioButton(this); option.setId(View.generateViewId());
+        option.setText(labelRes); option.setTextSize(TypedValue.COMPLEX_UNIT_SP,14);
+        option.setTextColor(C_ON_SURFACE); option.setTag(value); option.setPadding(0,dp(5),0,dp(5));
+        option.setButtonTintList(new ColorStateList(
+                new int[][]{{android.R.attr.state_checked},{-android.R.attr.state_checked}},
+                new int[]{C_ACCENT,C_SUB}));
+        option.setChecked(value.equals(selected)); group.addView(option);
+    }
+
 
     private void buildHeader(LinearLayout root) {
         LinearLayout top = new LinearLayout(this);
@@ -118,7 +389,7 @@ public class MainActivity extends Activity {
         title.setText(R.string.app_name);
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
         title.setTypeface(Typeface.DEFAULT_BOLD);
-        title.setTextColor(Color.WHITE);
+        title.setTextColor(C_ON_SURFACE);
         title.setSingleLine(true);
         title.setEllipsize(android.text.TextUtils.TruncateAt.END);
         left.addView(title);
@@ -127,10 +398,10 @@ public class MainActivity extends Activity {
         verBadge.setText("v" + GitHubUpdater.getDisplayVersion(this));
         verBadge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
         verBadge.setTypeface(Typeface.DEFAULT_BOLD);
-        verBadge.setTextColor(0xFF93C5FD);
+        verBadge.setTextColor(C_ACCENT);
         verBadge.setSingleLine(true);
         verBadge.setPadding(dp(8), dp(2), dp(8), dp(2));
-        verBadge.setBackground(roundBg(0x283B82F6, 0x553B82F6, dp(99)));
+        verBadge.setBackground(roundBg(C_TONAL,0,dp(99)));
         LinearLayout.LayoutParams vlp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         vlp.topMargin = dp(4);
@@ -216,7 +487,7 @@ public class MainActivity extends Activity {
         row2.addView(clearWatchBtn, rowWeightLp(0, dp(6)));
 
         Button guideBtn = makeActionBtn(getString(R.string.btn_watch_setup_guide), false, () -> showOnboardingDialog(true));
-        guideBtn.setTextColor(0xFF7DD3FC);
+        guideBtn.setTextColor(C_ACCENT);
         row2.addView(guideBtn, rowWeightLp(dp(6), 0));
 
         card.addView(row2);
@@ -261,14 +532,14 @@ public class MainActivity extends Activity {
         TextView logoLbl = new TextView(this);
         logoLbl.setText(R.string.lbl_logo_mode);
         logoLbl.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-        logoLbl.setTextColor(0xFFE2E8F0);
+        logoLbl.setTextColor(C_ON_SURFACE);
         logoLbl.setPadding(0, dp(10), 0, dp(6));
         card.addView(logoLbl);
 
         LinearLayout seg = new LinearLayout(this);
         seg.setOrientation(LinearLayout.HORIZONTAL);
         seg.setPadding(dp(3), dp(3), dp(3), dp(3));
-        seg.setBackground(roundBg(0xFF0B101B, C_CARD_BORDER, dp(99)));
+        seg.setBackground(roundBg(C_SURFACE_ALT,0,dp(99)));
 
         logoExtBtn = makeSegBtn(getString(R.string.btn_logo_extracted), () -> {
             ChatIslandRuleEngine.setLogoMode(this, "extracted");
@@ -358,7 +629,7 @@ public class MainActivity extends Activity {
         debugHeaderToggle = new TextView(this);
         debugHeaderToggle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f);
         debugHeaderToggle.setTypeface(Typeface.DEFAULT_BOLD);
-        debugHeaderToggle.setTextColor(0xFFF8FAFC);
+        debugHeaderToggle.setTextColor(C_ON_SURFACE);
         debugHeaderToggle.setPadding(0, dp(2), 0, dp(2));
         debugHeaderToggle.setOnClickListener(v -> {
             debugExpanded = !debugExpanded;
@@ -377,7 +648,7 @@ public class MainActivity extends Activity {
         LinearLayout webBox = new LinearLayout(this);
         webBox.setOrientation(LinearLayout.VERTICAL);
         webBox.setPadding(dp(12), dp(10), dp(12), dp(10));
-        webBox.setBackground(roundBg(0xFF0E1522, 0xFF283854, dp(14)));
+        webBox.setBackground(roundBg(C_SURFACE_ALT,0,dp(18)));
         LinearLayout.LayoutParams wlp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         wlp.bottomMargin = dp(8);
@@ -396,7 +667,7 @@ public class MainActivity extends Activity {
 
         webProgLabel = new TextView(this);
         webProgLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-        webProgLabel.setTextColor(0xFFCBD5E1);
+        webProgLabel.setTextColor(C_SUB);
         webProgLabel.setPadding(0, dp(8), 0, dp(2));
         webBox.addView(webProgLabel);
 
@@ -460,7 +731,7 @@ public class MainActivity extends Activity {
             WebSceneDemos.Scene s = WebSceneDemos.SCENES[i];
             items[i] = (i + 1) + ". " + s.label;
         }
-        new AlertDialog.Builder(this, AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+        new AlertDialog.Builder(this, dialogTheme())
                 .setTitle(R.string.dbg_web_demo_title)
                 .setSingleChoiceItems(items, selectedWebSceneIdx, (d, which) -> {
                     selectedWebSceneIdx = which;
@@ -507,7 +778,7 @@ public class MainActivity extends Activity {
     private void showKeywordConfigDialog() {
         EditText input = makeDialogEditText(ChatIslandRuleEngine.getIncludeKeywordsRaw(this),
                 getString(R.string.dlg_allow_hint));
-        new AlertDialog.Builder(this, AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+        new AlertDialog.Builder(this, dialogTheme())
                 .setTitle(R.string.dlg_allow_title)
                 .setMessage(R.string.dlg_allow_msg)
                 .setView(wrapDialogPadding(input))
@@ -528,7 +799,7 @@ public class MainActivity extends Activity {
     private void showExcludeConfigDialog() {
         EditText input = makeDialogEditText(ChatIslandRuleEngine.getExcludeKeywordsRaw(this),
                 getString(R.string.dlg_block_hint));
-        new AlertDialog.Builder(this, AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+        new AlertDialog.Builder(this, dialogTheme())
                 .setTitle(R.string.dlg_block_title)
                 .setMessage(R.string.dlg_block_msg)
                 .setView(wrapDialogPadding(input))
@@ -559,7 +830,7 @@ public class MainActivity extends Activity {
         boolean[] checked = new boolean[pkgs.size()];
         for (int i = 0; i < pkgs.size(); i++) checked[i] = selected.contains(pkgs.get(i));
 
-        new AlertDialog.Builder(this, AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+        new AlertDialog.Builder(this, dialogTheme())
                 .setTitle(R.string.dlg_apps_title)
                 .setMultiChoiceItems(labels.toArray(new CharSequence[0]), checked, (d, idx, isChecked) -> checked[idx] = isChecked)
                 .setPositiveButton(R.string.btn_save, (d, w) -> {
@@ -593,7 +864,7 @@ public class MainActivity extends Activity {
             toast(getString(R.string.toast_no_apps));
             return;
         }
-        new AlertDialog.Builder(this, AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+        new AlertDialog.Builder(this, dialogTheme())
                 .setTitle(R.string.dlg_pick_app)
                 .setItems(names.toArray(new CharSequence[0]), (d, which) -> {
                     currentSelected.add(pkgs.get(which));
@@ -615,7 +886,7 @@ public class MainActivity extends Activity {
         int cur = ChatIslandRuleEngine.getAutoExpireSec(this);
         int curIdx = 1;
         for (int i = 0; i < values.length; i++) if (values[i] == cur) curIdx = i;
-        new AlertDialog.Builder(this, AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+        new AlertDialog.Builder(this, dialogTheme())
                 .setTitle(R.string.dlg_expire_title)
                 .setSingleChoiceItems(labels, curIdx, (d, which) -> {
                     ChatIslandRuleEngine.setAutoExpireSec(this, values[which]);
@@ -628,7 +899,7 @@ public class MainActivity extends Activity {
 
     private void showChatRuleTesterDialog() {
         EditText input = makeDialogEditText(getString(R.string.dlg_chat_test_sample), "");
-        new AlertDialog.Builder(this, AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+        new AlertDialog.Builder(this, dialogTheme())
                 .setTitle(R.string.dlg_chat_test_title)
                 .setMessage(R.string.dlg_chat_test_msg)
                 .setView(wrapDialogPadding(input))
@@ -668,14 +939,14 @@ public class MainActivity extends Activity {
         toast(getString(R.string.toast_checking_update));
         GitHubUpdater.checkAsync(this, res -> {
             if (!res.ok) {
-                new AlertDialog.Builder(this, AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+                new AlertDialog.Builder(this, dialogTheme())
                         .setTitle(R.string.dlg_update_fail)
                         .setMessage(res.error != null ? res.error : getString(R.string.dlg_update_fail_net))
                         .setPositiveButton(R.string.btn_ok, null)
                         .show();
                 return;
             }
-            AlertDialog.Builder ab = new AlertDialog.Builder(this, AlertDialog.THEME_DEVICE_DEFAULT_DARK);
+            AlertDialog.Builder ab = new AlertDialog.Builder(this, dialogTheme());
             String notes = res.notes == null ? "" : res.notes;
             if (res.hasUpdate) {
                 ab.setTitle(getString(R.string.dlg_update_new_fmt, res.latestVersion))
@@ -702,7 +973,7 @@ public class MainActivity extends Activity {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(dp(20), dp(20), dp(20), dp(16));
-        box.setBackground(roundBg(C_CARD, C_CARD_BORDER, dp(22)));
+        box.setBackground(roundBg(C_CARD,0,dp(24)));
 
         LinearLayout head = new LinearLayout(this);
         head.setOrientation(LinearLayout.HORIZONTAL);
@@ -923,66 +1194,41 @@ public class MainActivity extends Activity {
     }
 
     private void refresh() {
-        boolean btOk = RfcommServerService.hasBluetoothPermission(this);
-        boolean connected = btOk && RfcommServerService.isConnected();
-        boolean nlsGranted = isNlsSystemGranted();
-        boolean nlsConnected = SuperIslandListenerService.nlsConnected;
-
-        if (permReqBtn != null) {
-            permReqBtn.setVisibility(missingRuntimePermissions().isEmpty() ? View.GONE : View.VISIBLE);
+        boolean btOk=RfcommServerService.hasBluetoothPermission(this);
+        boolean connected=btOk&&RfcommServerService.isConnected();
+        boolean nlsGranted=isNlsSystemGranted();
+        boolean nlsConnected=SuperIslandListenerService.nlsConnected;
+        if(permReqBtn!=null)permReqBtn.setVisibility(missingRuntimePermissions().isEmpty()?View.GONE:View.VISIBLE);
+        if(statusDot!=null)statusDot.setBackground(roundBg(connected?C_GREEN:(btOk&&nlsGranted?C_AMBER:0xFFEF4444),0,dp(99)));
+        String btTitle=!btOk?getString(R.string.state_bt_ungranted)
+                :(connected?getString(R.string.status_connected_fmt,RfcommServerService.statusText):RfcommServerService.statusText);
+        if(connected&&RfcommServerService.isWatchSleeping())btTitle+=getString(R.string.status_sleep_paused);
+        if(statusTitleView!=null)statusTitleView.setText(btTitle);
+        String permText=!nlsGranted?getString(R.string.state_ungranted)
+                :(nlsConnected?getString(R.string.state_granted):getString(R.string.state_granted_connecting));
+        if(statusSubView!=null)statusSubView.setText(getString(R.string.status_sub_fmt,permText,RfcommServerService.lastRttText,
+                SuperIslandListenerService.forwardCount,SuperIslandListenerService.lastForwardedSummary));
+        if(nlsPermBtn!=null){
+            if(!nlsGranted){nlsPermBtn.setText(R.string.perm_grant);nlsPermBtn.setTextColor(C_AMBER);}
+            else if(nlsConnected){nlsPermBtn.setText(R.string.perm_ready);nlsPermBtn.setTextColor(C_GREEN);}
+            else{nlsPermBtn.setText(R.string.perm_granted_wait);nlsPermBtn.setTextColor(C_ACCENT);}
+            nlsPermBtn.setBackground(roundBg(C_TONAL,0,dp(99)));
         }
-
-        statusDot.setBackground(roundBg(connected ? C_GREEN : (btOk && nlsGranted ? C_AMBER : 0xFFEF4444), 0, dp(99)));
-        String btTitle = !btOk
-                ? getString(R.string.state_bt_ungranted)
-                : (connected ? getString(R.string.status_connected_fmt, RfcommServerService.statusText) : RfcommServerService.statusText);
-        if (connected && RfcommServerService.isWatchSleeping()) {
-            btTitle = btTitle + getString(R.string.status_sleep_paused);
-        }
-        statusTitleView.setText(btTitle);
-
-        String permText;
-        if (!nlsGranted) {
-            permText = getString(R.string.state_ungranted);
-        } else if (nlsConnected) {
-            permText = getString(R.string.state_granted);
-        } else {
-            permText = getString(R.string.state_granted_connecting);
-        }
-        statusSubView.setText(getString(R.string.status_sub_fmt,
-                permText, RfcommServerService.lastRttText,
-                SuperIslandListenerService.forwardCount, SuperIslandListenerService.lastForwardedSummary));
-
-        if (!nlsGranted) {
-            nlsPermBtn.setText(R.string.perm_grant);
-            nlsPermBtn.setTextColor(0xFFFDE68A);
-            nlsPermBtn.setBackground(roundBg(0x28F59E0B, 0x55F59E0B, dp(99)));
-        } else if (nlsConnected) {
-            nlsPermBtn.setText(R.string.perm_ready);
-            nlsPermBtn.setTextColor(0xFF86EFAC);
-            nlsPermBtn.setBackground(roundBg(0x2222C55E, 0x4422C55E, dp(99)));
-        } else {
-            nlsPermBtn.setText(R.string.perm_granted_wait);
-            nlsPermBtn.setTextColor(0xFF93C5FD);
-            nlsPermBtn.setBackground(roundBg(0x283B82F6, 0x553B82F6, dp(99)));
-        }
-
-        boolean extLogo = !"monogram".equals(ChatIslandRuleEngine.getLogoMode(this));
-        styleSegBtn(logoExtBtn, extLogo);
-        styleSegBtn(logoMonoBtn, !extLogo);
-
-        boolean kwMode = !ChatIslandRuleEngine.MODE_ALL.equals(ChatIslandRuleEngine.getChatMode(this));
-        styleSegBtn(chatModeKeywordBtn, kwMode);
-        styleSegBtn(chatModeAllBtn, !kwMode);
-        chatTimeSwitch.setEnabled(kwMode && ChatIslandRuleEngine.isChatEnabled(this));
-        chatSummaryView.setText(ChatIslandRuleEngine.summaryLine(this));
+        boolean extLogo=!"monogram".equals(ChatIslandRuleEngine.getLogoMode(this));
+        if(logoExtBtn!=null)styleSegBtn(logoExtBtn,extLogo);
+        if(logoMonoBtn!=null)styleSegBtn(logoMonoBtn,!extLogo);
+        boolean kwMode=!ChatIslandRuleEngine.MODE_ALL.equals(ChatIslandRuleEngine.getChatMode(this));
+        if(chatModeKeywordBtn!=null)styleSegBtn(chatModeKeywordBtn,kwMode);
+        if(chatModeAllBtn!=null)styleSegBtn(chatModeAllBtn,!kwMode);
+        if(chatTimeSwitch!=null)chatTimeSwitch.setEnabled(kwMode&&ChatIslandRuleEngine.isChatEnabled(this));
+        if(chatSummaryView!=null)chatSummaryView.setText(ChatIslandRuleEngine.summaryLine(this));
     }
 
     private LinearLayout makeCard() {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setPadding(dp(15), dp(14), dp(15), dp(15));
-        card.setBackground(roundBg(C_CARD, C_CARD_BORDER, dp(18)));
+        card.setBackground(roundBg(C_CARD,0,dp(24)));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         lp.bottomMargin = dp(12);
@@ -1000,56 +1246,31 @@ public class MainActivity extends Activity {
         return tv;
     }
 
-    private Switch makeSwitchRow(LinearLayout parent, String title, String desc, boolean initial,
-                                 android.widget.CompoundButton.OnCheckedChangeListener listener) {
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(0, dp(6), 0, dp(6));
-
-        LinearLayout texts = new LinearLayout(this);
-        texts.setOrientation(LinearLayout.VERTICAL);
-        texts.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-
-        TextView t = new TextView(this);
-        t.setText(title);
-        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
-        t.setTextColor(Color.WHITE);
-        texts.addView(t);
-
-        if (desc != null && !desc.isEmpty()) {
-            TextView d = new TextView(this);
-            d.setText(desc);
-            d.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
-            d.setTextColor(C_SUB);
-            d.setPadding(0, dp(2), dp(8), 0);
-            texts.addView(d);
-        }
+    private Switch makeSwitchRow(LinearLayout parent,String title,String desc,boolean initial,
+                                 android.widget.CompoundButton.OnCheckedChangeListener listener){
+        LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(0,dp(8),0,dp(8));
+        LinearLayout texts=new LinearLayout(this);texts.setOrientation(LinearLayout.VERTICAL);
+        texts.setLayoutParams(new LinearLayout.LayoutParams(0,LinearLayout.LayoutParams.WRAP_CONTENT,1f));
+        TextView label=new TextView(this);label.setText(title);label.setTextSize(TypedValue.COMPLEX_UNIT_SP,14);
+        label.setTextColor(C_ON_SURFACE);texts.addView(label);
+        if(desc!=null&&!desc.isEmpty()){TextView detail=new TextView(this);detail.setText(desc);
+            detail.setTextSize(TypedValue.COMPLEX_UNIT_SP,12);detail.setTextColor(C_SUB);
+            detail.setPadding(0,dp(2),dp(8),0);texts.addView(detail);}
         row.addView(texts);
-
-        Switch sw = new Switch(this);
-        sw.setChecked(initial);
-        if (listener != null) sw.setOnCheckedChangeListener(listener);
-        row.addView(sw);
-        parent.addView(row);
-        return sw;
+        Switch sw=new Switch(this);
+        sw.setThumbTintList(new ColorStateList(new int[][]{{android.R.attr.state_checked},{-android.R.attr.state_checked}},new int[]{C_ACCENT,C_SUB}));
+        sw.setTrackTintList(new ColorStateList(new int[][]{{android.R.attr.state_checked},{-android.R.attr.state_checked}},new int[]{C_TONAL,C_CARD_HIGH}));
+        sw.setChecked(initial);if(listener!=null)sw.setOnCheckedChangeListener(listener);
+        row.addView(sw);parent.addView(row);return sw;
     }
 
-    private Button makeActionBtn(String label, boolean primary, Runnable action) {
-        Button b = new Button(this);
-        b.setText(label);
-        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
-        b.setAllCaps(false);
-        b.setTextColor(Color.WHITE);
-        b.setTypeface(Typeface.DEFAULT_BOLD);
-        b.setPadding(dp(10), dp(8), dp(10), dp(8));
-        b.setMinimumHeight(dp(40));
-        b.setBackground(roundBg(primary ? C_ACCENT : C_SURFACE_ALT, primary ? 0xFF60A5FA : C_CARD_BORDER, dp(12)));
-        b.setOnClickListener(v -> {
-            action.run();
-            refresh();
-        });
-        return b;
+    private Button makeActionBtn(String label,boolean primary,Runnable action){
+        Button button=new Button(this);button.setText(label);button.setTextSize(TypedValue.COMPLEX_UNIT_SP,12.5f);
+        button.setAllCaps(false);button.setTextColor(primary?C_ON_PRIMARY:C_ON_SURFACE);
+        button.setTypeface(Typeface.DEFAULT_BOLD);button.setPadding(dp(14),dp(8),dp(14),dp(8));
+        button.setMinimumHeight(dp(44));button.setBackground(roundBg(primary?C_ACCENT:C_SURFACE_ALT,0,dp(99)));
+        button.setOnClickListener(v->{action.run();refresh();});return button;
     }
 
     private void addDebugDemoBtn(LinearLayout parent, String label, Runnable action) {
@@ -1072,21 +1293,21 @@ public class MainActivity extends Activity {
         return tv;
     }
 
-    private void styleSegBtn(TextView tv, boolean active) {
-        tv.setTextColor(active ? Color.WHITE : C_SUB);
-        tv.setBackground(roundBg(active ? C_ACCENT : Color.TRANSPARENT, 0, dp(99)));
+    private void styleSegBtn(TextView tv,boolean active){
+        tv.setTextColor(active?C_ON_PRIMARY:C_SUB);
+        tv.setBackground(roundBg(active?C_ACCENT:Color.TRANSPARENT,0,dp(99)));
     }
 
     private EditText makeDialogEditText(String initial, String hint) {
         android.view.ContextThemeWrapper darkCtx = new android.view.ContextThemeWrapper(
-                this, android.R.style.Theme_DeviceDefault_Dialog);
+                this, dialogTheme());
         EditText et = new EditText(darkCtx);
         et.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
         et.setTextColor(Color.WHITE);
-        et.setHintTextColor(0xFF94A3B8);
+        et.setHintTextColor(C_SUB);
         et.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         et.setPadding(dp(12), dp(10), dp(12), dp(10));
-        et.setBackground(roundBg(0xFF0E1522, C_CARD_BORDER, dp(10)));
+        et.setBackground(roundBg(C_SURFACE_ALT,0,dp(12)));
         et.setText(initial);
         et.setHint(hint);
         return et;

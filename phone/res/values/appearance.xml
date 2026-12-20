@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?><resources>
+<string name="home_title">Control center</string><string name="home_subtitle">Manage the connection between your phone and watch.</string>
+<string name="nav_general_title">General settings</string><string name="nav_general_desc">Notification forwarding, Media Island and logo style</string>
+<string name="nav_chat_title">Chat rules</string><string name="nav_chat_desc">Keyword filters, target apps and message matching</string>
+<string name="nav_appearance_title">Appearance &amp; language</string><string name="nav_appearance_desc">Theme mode, dynamic color and app language</string>
+<string name="nav_debug_title">Developer options</string><string name="nav_debug_desc">Demo scenes, diagnostics and log export</string>
+<string name="nav_about_title">About</string><string name="nav_about_desc">Version, updates and project information</string>
+<string name="appearance_title">Appearance &amp; language</string><string name="appearance_subtitle">Customize how the app looks and reads.</string>
+<string name="theme_section">Theme mode</string><string name="theme_system">Follow system</string><string name="theme_light">Light</string><string name="theme_dark">Dark</string>
+<string name="dynamic_color_title">Dynamic color (experimental)</string><string name="dynamic_color_desc">Use wallpaper-derived Android colors for the Material 3 color scheme. Requires Android 12 or later.</string>
+<string name="language_section">App language</string><string name="language_desc">Changes this app only; your device language is not affected.</string>
+<string name="language_system">Follow system</string><string name="language_english">English</string><string name="language_zh_cn">简体中文</string><string name="language_zh_tw">繁體中文</string><string name="language_japanese">日本語</string></resources>
