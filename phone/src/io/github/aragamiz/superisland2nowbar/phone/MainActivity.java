@@ -348,9 +348,13 @@ public class MainActivity extends Activity {
         TextView colorDesc=new TextView(this); colorDesc.setText(R.string.dynamic_color_desc);
         colorDesc.setTextSize(TypedValue.COMPLEX_UNIT_SP,12); colorDesc.setTextColor(C_SUB);
         colorDesc.setPadding(0,0,0,dp(8)); colorCard.addView(colorDesc);
-        makeSwitchRow(colorCard,getString(R.string.dynamic_color_title),null,prefs.getBoolean(KEY_DYNAMIC_COLOR,false),
-                (button,checked)->{uiPrefs().edit().putBoolean(KEY_DYNAMIC_COLOR,checked).apply();
-                    applyAppearance(); showPage(PAGE_APPEARANCE);});
+        Switch dynamicColorSwitch = makeSwitchRow(colorCard,getString(R.string.dynamic_color_title),null,
+                prefs.getBoolean(KEY_DYNAMIC_COLOR,false),(button,checked)->{
+                    uiPrefs().edit().putBoolean(KEY_DYNAMIC_COLOR,checked).apply();
+                    applyAppearance(); showPage(PAGE_APPEARANCE);
+                });
+        // Dynamic system palettes are available from Android 12 (API 31).
+        dynamicColorSwitch.setEnabled(Build.VERSION.SDK_INT >= 31);
         root.addView(colorCard);
 
         LinearLayout languageCard=makeCard(); languageCard.addView(sectionHeader(getString(R.string.language_section)));
